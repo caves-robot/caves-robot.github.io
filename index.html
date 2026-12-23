@@ -120,7 +120,58 @@
       <div class="wrap">
         <div class="section-head">
           <div><p class="label">01 / Method</p><h2 id="method-heading">The learning loop.</h2></div>
-          <p>Three agents work with one trainable policy. Follow a rollout from the first instruction to the choice of the next challenge.</p>
+          <p>Three fixed-weight LLM agents, a fixed VLM annotator, and one trainable VLA form a closed self-improvement loop—from slow–fast execution to verified recovery, shared alignment, and adaptive curriculum.</p>
+        </div>
+
+        <figure class="method-arch">
+          <div class="arch-head">
+            <span class="mono">System architecture · Fig. 2</span>
+            <div class="arch-legend" aria-label="Component color legend">
+              <span class="chip chip-exec"><i></i><span>Execution A<sub>k</sub></span></span>
+              <span class="chip chip-recover"><i></i><span>Recovery R<sub>k</sub></span></span>
+              <span class="chip chip-align"><i></i><span>Annotator Φ &amp; VLA π<sub>θ</sub></span></span>
+              <span class="chip chip-curr"><i></i><span>Curriculum C<sub>k</sub></span></span>
+            </div>
+          </div>
+          <div class="arch-media">
+            <img src="./assets/images/method-framework.webp" width="2400" height="1195" loading="lazy" decoding="async" alt="CAVES system architecture showing (a) Agent–VLA Execution with slow–fast subtask control and episode-level review, (b) Learning from Execution and Recovery via failure diagnosis, programmatic Recovery Agent, fixed-VLM shared subtask annotation, and dual agent/VLA updates, and (c) Hypothesis-driven Curriculum Design generating Retest and Probe task batches.">
+          </div>
+          <figcaption class="arch-caption">
+            <p><strong>(a) Agent–VLA Execution:</strong> Execution Agent <em>A<sub>k</sub></em> guides trainable VLA <em>π<sub>θ<sub>k</sub></sub></em> with subtask instructions <em>u<sub>t</sub></em> and reviews experience between episodes (<em>A<sub>k,i</sub> → A<sub>k,i+1</sub></em>). <strong>(b) Learning from Execution &amp; Recovery:</strong> Fixed VLM <em>Φ</em> diagnoses failures, Recovery Agent <em>R<sub>k</sub></em> directs a verified programmatic teacher, and shared subtask labels <em>D<sub>k</sub></em> update both agent planning (<em>A<sub>k</sub> → A<sub>k+1</sub></em>) and policy weights (<em>θ<sub>k</sub> → θ<sub>k+1</sub></em>). <strong>(c) Curriculum Design:</strong> Curriculum Agent <em>C<sub>k</sub></em> updates weakness hypotheses to synthesize Retest and Probe batches for round <em>k+1</em>.</p>
+            <a class="arch-zoom" href="./assets/images/method-framework.webp" target="_blank" rel="noopener noreferrer">Full resolution <svg class="ico"><use href="#i-upRight"/></svg></a>
+          </figcaption>
+        </figure>
+
+        <div class="method-pillars" aria-label="Core architectural mechanisms">
+          <article class="pillar pillar-exec">
+            <span class="pillar-tag">01 · Execution</span>
+            <h3>Slow–Fast Agent–VLA Loop</h3>
+            <p>Trainable policy <em>π<sub>θ<sub>k</sub></sub></em> predicts 50-step action chunks from <em>(o<sub>t</sub>, g, u<sub>t</sub>)</em> and executes the first 10 steps. Execution Agent <em>A<sub>k</sub></em> checks progress every 20 control steps to continue, advance, or replan, revising rules after each episode and consolidating between rounds.</p>
+            <div class="pillar-spec">50-step chunk · 10-step exec · 20-step check</div>
+          </article>
+          <article class="pillar pillar-recover">
+            <span class="pillar-tag">02 · Recovery</span>
+            <h3>Diagnosis &amp; Verified Replay</h3>
+            <p>Fixed VLM <em>Φ</em> pinpoints failure onset <em>t<sub>f</sub></em> and separates agent decision errors from VLA execution errors. Recovery Agent <em>R<sub>k</sub></em> selects takeover <em>t<sub>r</sub> ≤ t<sub>f</sub></em>, verifies prefix replay (pos. &lt;10<sup>−6</sup>, vel. &lt;10<sup>−5</sup>), and runs a programmatic teacher—revising code when recovery fails.</p>
+            <div class="pillar-spec">2,719 / 3,221 recovered · 76.24% → 90.10%</div>
+          </article>
+          <article class="pillar pillar-align">
+            <span class="pillar-tag">03 · Alignment</span>
+            <h3>Shared Subtask Supervision</h3>
+            <p>The same VLM <em>Φ</em> segments autonomous successes and successful teacher suffixes—including corrective regrasps—into one shared subtask vocabulary <em>D<sub>k</sub></em>. Identical phrasing supervises VLA LoRA fine-tuning and updates the agent's instruction reference.</p>
+            <div class="pillar-spec">93.27% aligned vs. 68.75% free-form</div>
+          </article>
+          <article class="pillar pillar-curr">
+            <span class="pillar-tag">04 · Curriculum</span>
+            <h3>Hypothesis-Driven Tasks</h3>
+            <p>Curriculum Agent <em>C<sub>k</sub></em> separates autonomous outcomes from teacher-recovered rollouts to maintain weakness hypotheses, generating <strong>Retest</strong> episodes to revisit observed failures and <strong>Probe</strong> episodes with controlled single-factor variations to isolate root causes.</p>
+            <div class="pillar-spec">93.27% adaptive vs. 66.54% random</div>
+          </article>
+        </div>
+
+        <div class="method-walkthrough-head">
+          <span class="mono">Interactive walkthrough · Paired simulation rollouts</span>
+          <span class="source">Select a stage to inspect synchronized episodes</span>
         </div>
         <div class="method-grid">
           <div class="phases">
@@ -138,7 +189,7 @@
             <div class="phase-index" aria-hidden="true"></div>
           </div>
         </div>
-        <div class="note"><span class="mono">Training protocol</span><p>The initial π₀ collects the first round using only task goals. Agent-guided collection starts in round two. Between episodes, the agent revises its decision rules. The VLA weights change only between rounds.</p><span class="source">Fig. 2 · Algorithm 1</span></div>
+        <div class="note"><span class="mono">Training protocol</span><p>Fixed-weight agents (GPT-6.1 Sol) and annotator (DeepSeek V4.1 Flash) co-evolve with LIBERO π₀. Round 1 collects goal-only rollouts; agent-guided execution starts in Round 2. Between episodes, the execution agent revises its decision rules; between rounds, π₀ is LoRA fine-tuned (rank 16 PaliGemma 2B, rank 32 action expert, 2 epochs, 1:1 new-to-historical data mix).</p><span class="source">Fig. 2 · Algorithm 1 · Appendix A</span></div>
       </div>
     </section>
 
